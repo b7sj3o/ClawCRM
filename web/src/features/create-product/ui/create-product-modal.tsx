@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { createProduct } from '@/entities/product/api/product-api'
+import { extractApiError } from '@/shared/lib/extract-api-error'
 import { ModalShell } from '@/shared/ui/modal-shell'
 
 export function CreateProductModal({
@@ -66,8 +67,8 @@ export function CreateProductModal({
             await onCreated()
             onClose()
             navigate(`/products/${product.id}`)
-          } catch {
-            setError('Не вдалося створити продукт')
+          } catch (err) {
+            setError(extractApiError(err, 'Не вдалося створити продукт'))
           } finally {
             setIsSubmitting(false)
           }

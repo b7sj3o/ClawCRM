@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { createProductNode } from '@/entities/product-node/api/product-node-api'
 import { useProductBrowserStore } from '@/features/product-browser/model/store'
+import { extractApiError } from '@/shared/lib/extract-api-error'
 
 export function CreateRootCategoryForm({
   onCreated,
@@ -42,8 +43,8 @@ export function CreateRootCategoryForm({
 
           close()
           await onCreated()
-        } catch {
-          setError('Не вдалося створити категорію')
+        } catch (err) {
+          setError(extractApiError(err, 'Не вдалося створити категорію'))
         } finally {
           setIsSubmitting(false)
         }

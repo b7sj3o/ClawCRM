@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { FolderPlus } from 'lucide-react'
 import { NavLink, useNavigate } from 'react-router-dom'
 
@@ -9,6 +10,7 @@ import { CreateRootCategoryForm } from '@/features/create-product-node/ui/create
 import { CreateProductNodeModal } from '@/features/create-product-node/ui/create-product-node-modal'
 import { useProductBrowserStore } from '@/features/product-browser/model/store'
 import type { ProductNodeTreeDto, ProductReadTreeDto } from '@/shared/api/openapi'
+import { extractApiError } from '@/shared/lib/extract-api-error'
 
 function TreeNode({
   node,
@@ -93,6 +95,60 @@ function ProductLink({
   )
 }
 
+function clampToViewport(x: number, y: number, menuWidth: number, menuHeight: number) {
+  const pad = 8
+  return {
+    x: Math.min(x, window.innerWidth - menuWidth - pad),
+    y: Math.min(y, window.innerHeight - menuHeight - pad),
+  }
+}
+
+function ContextMenuPortal({
+  x,
+  y,
+  children,
+  onClose,
+}: {
+  x: number
+  y: number
+  children: React.ReactNode
+  onClose: () => void
+}) {
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState({ x, y })
+
+  useEffect(() => {
+    if (menuRef.current) {
+      const rect = menuRef.current.getBoundingClientRect()
+      setPos(clampToViewport(x, y, rect.width, rect.height))
+    }
+  }, [x, y])
+
+  useEffect(() => {
+    const close = () => onClose()
+    window.addEventListener('click', close)
+    window.addEventListener('scroll', close, true)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('click', close)
+      window.removeEventListener('scroll', close, true)
+      window.removeEventListener('resize', close)
+    }
+  }, [onClose])
+
+  return createPortal(
+    <div
+      ref={menuRef}
+      className="fixed z-[90] min-w-56 rounded-xl border border-white/10 bg-[#14141a] p-2 shadow-2xl shadow-black/60"
+      style={{ top: pos.y, left: pos.x }}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {children}
+    </div>,
+    document.body,
+  )
+}
+
 export function ProductsSidebar({
   tree,
   isLoading,
@@ -112,29 +168,14 @@ export function ProductsSidebar({
   const [createChildNode, setCreateChildNode] = useState<ProductNodeTreeDto | null>(null)
   const [createProductForNode, setCreateProductForNode] = useState<ProductNodeTreeDto | null>(null)
 
-  useEffect(() => {
-    const handleClose = () => setContextMenu(null)
-
-    window.addEventListener('click', handleClose)
-    window.addEventListener('scroll', handleClose, true)
-
-    return () => {
-      window.removeEventListener('click', handleClose)
-      window.removeEventListener('scroll', handleClose, true)
-    }
-  }, [])
+  const closeContextMenu = useCallback(() => setContextMenu(null), [])
 
   const showNodeMenu = (
     event: React.MouseEvent<HTMLButtonElement>,
     node: ProductNodeTreeDto,
   ) => {
     event.preventDefault()
-    setContextMenu({
-      kind: 'node',
-      x: event.clientX,
-      y: event.clientY,
-      node,
-    })
+    setContextMenu({ kind: 'node', x: event.clientX, y: event.clientY, node })
   }
 
   const showProductMenu = (
@@ -142,15 +183,8 @@ export function ProductsSidebar({
     product: ProductReadTreeDto,
   ) => {
     event.preventDefault()
-    setContextMenu({
-      kind: 'product',
-      x: event.clientX,
-      y: event.clientY,
-      product,
-    })
+    setContextMenu({ kind: 'product', x: event.clientX, y: event.clientY, product })
   }
-
-  const closeContextMenu = () => setContextMenu(null)
 
   return (
     <aside className="w-[280px] shrink-0 overflow-y-auto border-r border-white/6 bg-zinc-950/40 p-4 backdrop-blur-sm">
@@ -186,12 +220,9 @@ export function ProductsSidebar({
         />
       ))}
 
+      {/* ── Context menu (portal) ── */}
       {contextMenu?.kind === 'node' ? (
-        <div
-          className="fixed z-40 min-w-56 rounded-xl border border-white/10 bg-[#14141a] p-2 shadow-2xl shadow-black/60"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onClick={(event) => event.stopPropagation()}
-        >
+        <ContextMenuPortal x={contextMenu.x} y={contextMenu.y} onClose={closeContextMenu}>
           <ContextMenuButton
             label="Створити підкатегорію"
             onClick={() => {
@@ -217,30 +248,28 @@ export function ProductsSidebar({
             label="Видалити категорію"
             tone="danger"
             onClick={async () => {
+              const nodeName = contextMenu.node.name
+              const nodeId = contextMenu.node.id
               closeContextMenu()
 
-              if (!window.confirm(`Видалити категорію "${contextMenu.node.name}"?`)) {
+              if (!window.confirm(`Видалити категорію "${nodeName}"?`)) {
                 return
               }
 
               try {
-                await deleteProductNode(contextMenu.node.id)
+                await deleteProductNode(nodeId)
                 navigate('/products')
                 await onRefresh()
-              } catch {
-                window.alert('Не вдалося видалити категорію.')
+              } catch (err) {
+                window.alert(extractApiError(err, 'Не вдалося видалити категорію.'))
               }
             }}
           />
-        </div>
+        </ContextMenuPortal>
       ) : null}
 
       {contextMenu?.kind === 'product' ? (
-        <div
-          className="fixed z-40 min-w-56 rounded-xl border border-white/10 bg-[#14141a] p-2 shadow-2xl shadow-black/60"
-          style={{ top: contextMenu.y, left: contextMenu.x }}
-          onClick={(event) => event.stopPropagation()}
-        >
+        <ContextMenuPortal x={contextMenu.x} y={contextMenu.y} onClose={closeContextMenu}>
           <ContextMenuButton
             label="Редагувати продукт (заглушка)"
             onClick={() => {
@@ -252,24 +281,27 @@ export function ProductsSidebar({
             label="Видалити продукт"
             tone="danger"
             onClick={async () => {
+              const productName = contextMenu.product.name
+              const productId = contextMenu.product.id
               closeContextMenu()
 
-              if (!window.confirm(`Видалити продукт "${contextMenu.product.name}"?`)) {
+              if (!window.confirm(`Видалити продукт "${productName}"?`)) {
                 return
               }
 
               try {
-                await deleteProduct(contextMenu.product.id)
+                await deleteProduct(productId)
                 navigate('/products')
                 await onRefresh()
-              } catch {
-                window.alert('Не вдалося видалити продукт.')
+              } catch (err) {
+                window.alert(extractApiError(err, 'Не вдалося видалити продукт.'))
               }
             }}
           />
-        </div>
+        </ContextMenuPortal>
       ) : null}
 
+      {/* ── Modals (already portaled via ModalShell) ── */}
       {createChildNode ? (
         <CreateProductNodeModal
           parentId={createChildNode.id}
@@ -312,4 +344,3 @@ function ContextMenuButton({
     </button>
   )
 }
-

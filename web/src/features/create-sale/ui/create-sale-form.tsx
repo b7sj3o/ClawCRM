@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '@clerk/react'
+import { Check, AlertCircle, Minus, Plus } from 'lucide-react'
 
 import { createSale } from '@/entities/sale/api/sale-api'
 import type { ProductReadTreeDto } from '@/shared/api/openapi'
+import { extractApiError } from '@/shared/lib/extract-api-error'
+
+const inputClass =
+  'w-full rounded-lg border border-white/8 bg-white/4 px-3 py-2.5 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-violet-500/60 focus:ring-1 focus:ring-violet-500/30'
+
+const labelClass = 'mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500'
 
 export function CreateSaleForm({
   product,
+  onSuccess,
 }: {
   product: ProductReadTreeDto
+  onSuccess?: () => void
 }) {
   const { isSignedIn } = useAuth()
   const [buyPrice, setBuyPrice] = useState(product.buy_price)
@@ -33,7 +42,6 @@ export function CreateSaleForm({
       setQuantity(1)
       return
     }
-
     const parsed = Number.parseInt(value, 10)
     setQuantity(Number.isFinite(parsed) && parsed > 0 ? parsed : 1)
   }
@@ -65,87 +73,107 @@ export function CreateSaleForm({
 
         try {
           setIsSubmitting(true)
-
           await createSale({
             product_id: product.id,
             buy_price: parsedBuyPrice,
             sell_price: parsedSellPrice,
             quantity,
           })
-
           setSuccess('Продаж успішно додано.')
-        } catch {
-          setError('Не вдалося створити продаж.')
+          onSuccess?.()
+        } catch (err) {
+          setError(extractApiError(err, 'Не вдалося створити продаж.'))
         } finally {
           setIsSubmitting(false)
         }
       }}
-      className="mt-6 rounded-lg border border-gray-200 p-4 dark:border-gray-700"
+      className="flex flex-col gap-5"
     >
-      <h3 className="mb-3 text-sm font-semibold">Додати продаж</h3>
+      {/* Prices row */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label className="block">
+          <span className={labelClass}>Закупочна ціна</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            value={buyPrice}
+            onChange={(e) => setBuyPrice(e.target.value)}
+            className={inputClass}
+          />
+        </label>
 
-      <label className="mb-3 block">
-        <span className="mb-1 block text-sm text-gray-600 dark:text-gray-300">Закупочна ціна</span>
-        <input
-          type="number"
-          step="0.01"
-          min="0"
-          value={buyPrice}
-          onChange={(event) => setBuyPrice(event.target.value)}
-          className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-violet-500 dark:border-gray-600 dark:bg-gray-900"
-        />
-      </label>
+        <label className="block">
+          <span className={labelClass}>Продажна ціна</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            value={sellPrice}
+            onChange={(e) => setSellPrice(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+      </div>
 
-      <label className="mb-3 block">
-        <span className="mb-1 block text-sm text-gray-600 dark:text-gray-300">Продажна ціна</span>
-        <input
-          type="number"
-          step="0.01"
-          min="0"
-          value={sellPrice}
-          onChange={(event) => setSellPrice(event.target.value)}
-          className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-violet-500 dark:border-gray-600 dark:bg-gray-900"
-        />
-      </label>
-
-      <div className="mb-3">
-        <span className="mb-1 block text-sm text-gray-600 dark:text-gray-300">Кількість</span>
+      {/* Quantity */}
+      <div>
+        <span className={labelClass}>Кількість</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={decrementQuantity}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/8 bg-white/4 text-zinc-400 transition hover:bg-white/10 hover:text-zinc-200"
           >
-            -
+            <Minus size={16} />
           </button>
           <input
             type="number"
             min="1"
             value={quantity}
-            onChange={(event) => handleQuantityInput(event.target.value)}
-            className="w-24 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-violet-500 dark:border-gray-600 dark:bg-gray-900"
+            onChange={(e) => handleQuantityInput(e.target.value)}
+            className={`${inputClass} w-20 text-center`}
           />
           <button
             type="button"
             onClick={incrementQuantity}
-            className="rounded-md border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 dark:border-gray-600 dark:hover:bg-gray-800"
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/8 bg-white/4 text-zinc-400 transition hover:bg-white/10 hover:text-zinc-200"
           >
-            +
+            <Plus size={16} />
           </button>
         </div>
       </div>
 
-      {error ? <p className="mb-2 text-sm text-red-600 dark:text-red-400">{error}</p> : null}
-      {success ? <p className="mb-2 text-sm text-green-600 dark:text-green-400">{success}</p> : null}
+      {/* Messages */}
+      {error ? (
+        <div className="flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2.5 text-sm text-red-400">
+          <AlertCircle size={15} className="shrink-0" />
+          {error}
+        </div>
+      ) : null}
 
+      {success ? (
+        <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-400">
+          <Check size={15} className="shrink-0" />
+          {success}
+        </div>
+      ) : null}
+
+      {/* Submit */}
       <button
         type="submit"
         disabled={isSubmitting}
-        className="rounded-md bg-violet-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white shadow-lg shadow-violet-600/25 transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
       >
-        {isSubmitting ? 'Зберігаю...' : 'Створити продаж'}
+        {isSubmitting ? (
+          <>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            Зберігаю…
+          </>
+        ) : (
+          'Створити продаж'
+        )}
       </button>
     </form>
   )
 }
-

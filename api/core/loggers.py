@@ -61,12 +61,10 @@ def build_logger(
 
 logger = build_logger(
     name="api",
-    log_format=settings.log_format,
     log_file="api/api.log",
 )
 
 db_logger = build_logger(
     name="api.db",
-    log_format=settings.log_format,
     log_file="api/api.log",
 )

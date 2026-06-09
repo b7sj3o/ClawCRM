@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { createProductNode } from '@/entities/product-node/api/product-node-api'
+import { extractApiError } from '@/shared/lib/extract-api-error'
 import { ModalShell } from '@/shared/ui/modal-shell'
 
 export function CreateProductNodeModal({
@@ -42,8 +43,8 @@ export function CreateProductNodeModal({
 
             await onCreated()
             onClose()
-          } catch {
-            setError('Не вдалося створити підкатегорію')
+          } catch (err) {
+            setError(extractApiError(err, 'Не вдалося створити підкатегорію'))
           } finally {
             setIsSubmitting(false)
           }

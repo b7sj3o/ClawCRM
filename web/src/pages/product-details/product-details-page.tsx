@@ -6,7 +6,7 @@ import { ProductDetailsPanel } from '@/widgets/product-details-panel/ui/product-
 
 export function ProductDetailsPage() {
   const { productId } = useParams()
-  const { tree } = useOutletContext<{
+  const { tree, refreshTree } = useOutletContext<{
     tree: Parameters<typeof findProductInTree>[0]
     refreshTree: () => Promise<void>
     isLoading: boolean
@@ -25,6 +25,6 @@ export function ProductDetailsPage() {
     return <p className="text-zinc-500">Продукт не знайдено.</p>
   }
 
-  return <ProductDetailsPanel product={selectedProduct} />
+  return <ProductDetailsPanel product={selectedProduct} onSaleCreated={() => void refreshTree()} />
 }
 

@@ -47,6 +47,12 @@ def _authorized_parties() -> list[str]:
 
 
 async def get_current_user(request: Request) -> AuthUser:
+    # return AuthUser(
+    #     user_id="user_3BO3aSTzXmtogco2Pr2cQ5qcl9G",
+    #     org_id="org_3BO4RMYKtqB09VCYkpz71XyfMC2",
+    #     org_permissions=["org:products:view", "org:products:create", "org:products:delete", "org:products:edit"]
+    # )
+
     httpx_request = convert_to_httpx_request(request)
 
     request_state = clerk.authenticate_request(

@@ -18,7 +18,6 @@ class Settings(BaseSettings):
         default="%(levelname)s - %(asctime)s - %(name)s - %(message)s | %(filename)s:%(lineno)d"
     )
     debug: bool = False
-    log_format: str = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
     clerk_publishable_key: str
     clerk_secret_key: str
